@@ -1,0 +1,55 @@
+name: rerun
+on:
+  workflow_dispatch:
+    inputs:
+      go_live:
+        description: 'Emitir de verdad (true) o prueba sin salir al aire (false)'
+        required: true
+        default: 'false'
+  schedule:
+    - cron: '0 0 * * *'
+
+permissions:
+  actions: write
+
+env:
+  CANAL: klamojino123
+  GO_LIVE: ${{ github.event_name == 'schedule' && 'true' || (github.event.inputs.go_live || 'false') }}
+
+jobs:
+  rerun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar ffmpeg y yt-dlp
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          sudo curl -sL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
+          sudo chmod +x /usr/local/bin/yt-dlp
+
+      - name: Descargar el ultimo VOD del canal
+        run: |
+          VOD_ID=$(yt-dlp --flat-playlist --playlist-end 1 --print id "https://www.twitch.tv/${CANAL}/videos?filter=all&sort=time")
+          echo "VOD del dia: $VOD_ID"
+          yt-dlp -f "best[height<=720]/best" -o vod.mp4 "https://www.twitch.tv/videos/$VOD_ID"
+          ls -la vod.mp4
+
+      - name: Emitir rerun con cartel
+        env:
+          TWITCH_KEY: ${{ secrets.TWITCH_STREAM_KEY }}
+        run: |
+          if [ "$GO_LIVE" = "true" ]; then SUFIJO=""; else SUFIJO="?bandwidthtest=true"; fi
+          timeout 20400 ffmpeg -stream_loop -1 -re -i vod.mp4 \
+            -vf "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:textfile=rerun-texto.txt:fontsize=42:fontcolor=white:borderw=3:bordercolor=black:x=(w-text_w)/2:y=40" \
+            -c:v libx264 -preset veryfast -b:v 2500k -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p -g 60 \
+            -c:a aac -b:a 128k -ar 44100 \
+            -f flv "rtmp://live.twitch.tv/app/${TWITCH_KEY}${SUFIJO}"
+
+      - name: Relanzar (cadena menor a 6h)
+        if: always()
+        run: gh workflow run rerun.yml -f go_live="$GO_LIVE"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
