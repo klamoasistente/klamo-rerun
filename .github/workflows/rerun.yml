@@ -31,7 +31,7 @@ jobs:
 
       - name: Descargar el ultimo VOD del canal
         run: |
-          VOD_ID=$(yt-dlp --flat-playlist --playlist-end 1 --print id "https://www.twitch.tv/${CANAL}/videos?filter=all&sort=time")
+          VOD_ID=$(yt-dlp --flat-playlist --playlist-end 1 --print id "https://www.twitch.tv/${CANAL}/videos?filter=all&sort=time" | sed 's/^v//')
           echo "VOD del dia: $VOD_ID"
           yt-dlp -f "best[height<=720]/best" -o vod.mp4 "https://www.twitch.tv/videos/$VOD_ID"
           ls -la vod.mp4
