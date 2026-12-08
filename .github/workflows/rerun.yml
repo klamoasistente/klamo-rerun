@@ -6,8 +6,10 @@ on:
         description: 'Emitir de verdad (true) o prueba sin salir al aire (false)'
         required: true
         default: 'false'
-  schedule:
-    - cron: '30 22 * * *'
+  # Cron desactivado hasta el OK explicito de Daniel para emitir.
+  # Para activar el rerun automatico cada noche a las 23:30 CET, descomenta:
+  # schedule:
+  #   - cron: '30 22 * * *'
 
 env:
   CANAL: klamojino123
